@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const glob = require('glob');
 const semver = require('semver');
 const fingerprintPaths = require('@expo/fingerprint/build/utils/Path');
 
@@ -19,23 +18,13 @@ function fixture(t) {
   return root;
 }
 
-test('patched glob and minimatch versions are actually installed', () => {
-  assert.ok(semver.gte(require('glob/package.json').version, '14.0.2'));
+test('patched minimatch is installed and glob is gone from the tree', () => {
+  // Expo 58.1 dropped its glob dependency entirely; minimatch remains via
+  // @expo/fingerprint and must stay at or above the patched floor.
   assert.ok(semver.gte(require('minimatch/package.json').version, '11.0.1'));
+  assert.throws(() => require.resolve('glob/package.json'), /Cannot find module/);
 });
 
-test('Expo-used sync, async and streaming glob APIs agree on native source paths', async t => {
-  const cwd = fixture(t);
-  const pattern = '**/*.@(java|kt|swift)';
-  const expected = ['android/app/src/main/java/app/MainActivity.java',
-    'android/app/src/main/java/app/MainApplication.kt', 'ios/App/AppDelegate.swift'];
-  assert.deepEqual(glob.globSync(pattern, { cwd }).sort(), expected);
-  assert.deepEqual(glob.sync(pattern, { cwd }).sort(), expected);
-  assert.deepEqual((await glob.glob(pattern, { cwd })).sort(), expected);
-  const stream = [];
-  for await (const file of glob.globStream(pattern, { cwd })) stream.push(file);
-  assert.deepEqual(stream.sort(), expected);
-});
 
 test('actual Expo Android and iOS path consumers resolve owned fixtures', t => {
   const root = fixture(t);
